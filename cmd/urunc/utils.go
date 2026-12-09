@@ -78,6 +78,14 @@ func getUnikontainer(cmd *cli.Command) (*unikontainers.Unikontainer, error) {
 	// We have already made sure in main.go that root is not nil
 	rootDir := cmd.String("root")
 
+	// urunc never creates a state directory for a container it handed over to
+	// runc. When the caller did not pass --root, runc keeps that container in
+	// its own default root, so an unknown ID here is runc's to answer.
+	if !containerDirExists(rootDir, containerID) {
+		// It should never return
+		return nil, runcExec()
+	}
+
 	// get Unikontainer data from state.json
 	unikontainer, err := unikontainers.Get(containerID, rootDir)
 	if err != nil {
@@ -91,6 +99,14 @@ func getUnikontainer(cmd *cli.Command) (*unikontainers.Unikontainer, error) {
 	}
 
 	return unikontainer, nil
+}
+
+// containerDirExists reports whether urunc keeps a state directory for the
+// container under rootDir. Any error other than "does not exist" counts as
+// existing, so that urunc reports it instead of silently handing over.
+func containerDirExists(rootDir, containerID string) bool {
+	_, err := os.Stat(filepath.Join(rootDir, containerID))
+	return !errors.Is(err, os.ErrNotExist)
 }
 
 func runcExec() error {
